@@ -1,0 +1,1 @@
+{ "name": "@bench/hono", "private": true, "type": "module", "dependencies": { "hono": "5.0.6", "@hono/zod-openapi": "1.7.3", "zod": "4.6.7" } }
