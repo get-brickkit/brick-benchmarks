@@ -27,6 +27,12 @@ type Route = keyof typeof ROUTES;
 const PACED: Route[] = ["post", "create"];
 
 const psOf = async (pid: number) => {
+  if (platform() === "linux") {
+    // `ps` gives whole seconds there. User and system time are the 14th and 15th field, in 10 ms; the 2nd is a name in brackets.
+    const [stat, status] = await Promise.all(["stat", "status"].map((file) => Bun.file(`/proc/${pid}/${file}`).text()));
+    const fields = stat!.slice(stat!.lastIndexOf(")") + 2).split(" ");
+    return { cpu: (Number(fields[11]) + Number(fields[12])) / 100, rssMb: Number(/VmRSS:\s+(\d+)/.exec(status!)![1]) / 1024 };
+  }
   const [time, rss] = (await Bun.$`ps -o time=,rss= -p ${pid}`.text()).trim().split(/\s+/);
   return { cpu: time!.split(/[:-]/).reduce((sum, part) => sum * 60 + Number(part), 0), rssMb: Number(rss) / 1024 };
 };
@@ -38,6 +44,7 @@ async function load(server: Server, route: Route, seconds: number, rate?: number
   const from = performance.now();
   const child = Bun.spawn(cmd, { stdout: "pipe", stderr: "inherit" });
   const result = (await new Response(child.stdout).json()) as any;
+  await child.exited; // Its CPU time is known only then.
   const wall = (performance.now() - from) / 1000;
   const after = await psOf(server.pid);
   const statuses = result.statusCodeDistribution as Record<string, number>;
@@ -54,7 +61,10 @@ async function load(server: Server, route: Route, seconds: number, rate?: number
 type Sample = Awaited<ReturnType<typeof load>>;
 const shuffled = <T>(list: T[]) => list.map((it) => [Math.random(), it] as const).sort((a, b) => a[0] - b[0]).map(([, it]) => it);
 const sorted = (list: number[]) => list.toSorted((a, b) => a - b);
-const median = (list: number[]) => sorted(list)[list.length >> 1]!;
+const median = (list: number[]) => {
+  const values = sorted(list), mid = values.length >> 1;
+  return values.length % 2 ? values[mid]! : (values[mid - 1]! + values[mid]!) / 2;
+};
 
 const variants = pick(process.argv.slice(2));
 const loadBefore = loadavg()[0]!;

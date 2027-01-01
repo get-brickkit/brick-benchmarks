@@ -17,7 +17,9 @@ export async function contract({ url, variant }: Server): Promise<string[]> {
   };
   const is = async (name: string, path: string, init: RequestInit | undefined, status: number[], body?: (value: any) => boolean) => {
     const got = await call(path, init);
-    check(name, status.includes(got.status) && (!body || body(got.body)), got);
+    let ok = status.includes(got.status);
+    try { ok &&= !body || body(got.body); } catch { ok = false; }
+    check(name, ok, got);
     return got.body;
   };
   const keys = (value: object, expected: string) => Object.keys(value).sort().join() === expected;

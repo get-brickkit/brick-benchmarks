@@ -4,8 +4,9 @@ if (!from || !to) throw new Error("Usage: bun export.ts results/<run>.json <out.
 const { meta, cold, samples } = await Bun.file(from).json();
 type Sample = Record<string, number>;
 const range = (values: number[], digits: number) => {
-  const list = values.toSorted((a, b) => a - b).map((value) => Number(value.toFixed(digits)));
-  return [list[list.length >> 1]!, list[0]!, list.at(-1)!];
+  const list = values.toSorted((a, b) => a - b), mid = list.length >> 1;
+  const median = list.length % 2 ? list[mid]! : (list[mid - 1]! + list[mid]!) / 2;
+  return [median, list[0]!, list.at(-1)!].map((value) => Number(value.toFixed(digits)));
 };
 const of = (key: string, field: string, digits = 0) => range((samples[key] as Sample[]).map((it) => it[field]!), digits);
 const variants = Object.fromEntries(Object.keys(cold).sort().map((id) => {
